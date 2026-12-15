@@ -217,17 +217,21 @@ class HistoricalTableAnswer(TableAnswer):
             pk__in=[ad.pk for ad in answerdocuments_unordered]
         ).order_by("sort")
 
-        documents = [
-            resolve_as_of(
-                models.Document.history.all().filter(id=ad.document_id),
+        documents = []
+        for ad in answerdocuments:
+            document = resolve_as_of(
+                models.Document.history.filter(id=ad.document_id),
                 as_of,
                 pk_attr="id",
                 exclude_deleted=exclude_deleted,
-            )
-            for ad in answerdocuments
-        ]
-        # ignore dropped documents because of exclude_deleted.
-        documents = [doc[0] for doc in documents if doc]
+            ).first()
+            if document:
+                # Unlinking a row leaves its document alive. Only keep a removed
+                # link when the document itself represents a deletion in the diff.
+                if ad.history_type == "-" and document.history_type != "-":
+                    continue
+
+                documents.append(document)
 
         # Since python 3.6, `list(dict.fromkeys(somelist))` is the most performant way
         # to remove duplicates from a list, while retaining it's order.
