@@ -351,6 +351,11 @@ def test_historical_table_answer(
     row2_document.delete()
     ad2.delete()
 
+    # A detached row must not appear alongside the genuinely deleted row.
+    detached = document_factory(form=row_f, family=main_document)
+    answer_document_factory(answer=ad.answer, document=detached, sort=2)
+    ad.answer.unlink_unused_rows([row1_document])
+
     timestamp_2 = timezone.now()
 
     historical_query = """
